@@ -6,7 +6,7 @@ Aplicación de demostración en español argentino con React, TypeScript, Vite y
 
 Probá el entrenamiento, registrá una serie y revisá el progreso. Desde el gimnasio podés crear un socio, registrar un pago simulado o asignar una rutina. Desde SaaS podés explorar organizaciones y consumo de ejemplo.
 
-La demo guarda los cambios en el navegador. Volvé al portal y elegí **Restablecer datos** para empezar de nuevo. No procesa pagos, imágenes de cámara ni audio. Los asistentes usan respuestas locales.
+La demo guarda los cambios en el navegador. Volvé al portal y elegí **Restablecer datos** para empezar de nuevo. Los pagos y la cámara son simulados. El coach interpreta comandos con reglas locales. Si activás el micrófono, el navegador puede enviar audio a sus servicios de reconocimiento. La demo no guarda grabaciones. La voz y la opción de mantener la pantalla encendida dependen del navegador. También podés usar el teclado.
 
 ## Ejecutar en desarrollo
 

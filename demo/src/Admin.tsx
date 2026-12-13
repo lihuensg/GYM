@@ -71,7 +71,7 @@ export default function Admin() {
       ) : page === "operacion" ? (
         <Daily />
       ) : page === "ia" ? (
-        <Coach admin />
+        <Coach />
       ) : [
           "socios",
           "recepcion",

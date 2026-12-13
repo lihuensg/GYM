@@ -7,7 +7,7 @@
     "dev": "vite --host 127.0.0.1 --port 5186 --strictPort",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
-    "test": "node tests/unit.mjs && node tests/tour.mjs",
+    "test": "node tests/unit.mjs && node tests/assistant.mjs && node tests/coach.mjs && node tests/tour.mjs && node tests/voice.mjs && node tests/hands.mjs",
     "check:layout": "node tests/layout.mjs",
     "capture": "node tests/views.mjs"
   },

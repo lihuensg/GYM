@@ -62,8 +62,10 @@ import {
   valid,
   type Data,
 } from "./data";
-import { Training, Exercise, Workout, Summary, start } from "./Training";
-import { Progress, Coach, Lab, Wrapped } from "./Personal";
+import { Training, Exercise, Workout, Summary } from "./Training";
+import { start } from "./workout";
+import { VoiceHost, VoiceButton, HandsStart } from "./Voice";
+import { Progress, Lab, Wrapped } from "./Personal";
 import "./member.css";
 const paths = ["", "entrenar", "ingreso", "progreso", "beneficios"];
 const titles: Record<string, string> = {
@@ -148,6 +150,8 @@ function Home() {
     <>
       <div className="row between mhead">
         <Brand />
+        <div className="grow" />
+        <VoiceButton />
         <Alerts />
       </div>
       <div className="row hello">
@@ -174,16 +178,19 @@ function Home() {
             : plan.days[d.day].length * 10 + 5}{" "}
           min &nbsp; <Dumbbell /> Media
         </div>
-        <button
-          className="btn dark"
-          onClick={() => {
-            if (!d.work) save((x) => start(x, plan, d.day));
-            go(member("sesion"));
-          }}
-        >
-          <Play fill="currentColor" />
-          {d.work ? "Continuar" : "Empezar a entrenar"}
-        </button>
+        <div className="row startActions">
+          <button
+            className="btn dark"
+            onClick={() => {
+              if (!d.work) save((x) => start(x, plan, d.day));
+              go(member("sesion"));
+            }}
+          >
+            <Play fill="currentColor" />
+            {d.work ? "Continuar" : "Empezar a entrenar"}
+          </button>
+          <HandsStart routine={plan} day={d.day} small />
+        </div>
       </section>
       <div className="grid3 stats">
         {[Flame, Coins, CreditCard].map((I, i) => (
@@ -290,6 +297,7 @@ function CheckIn() {
             {d.gym} · {d.sites[d.site]}
           </button>
         </div>
+        <VoiceButton />
         <Alerts />
       </div>
       <button className="card motivate" onClick={() => go(member("coach"))}>
@@ -784,7 +792,7 @@ function Profile() {
   );
 }
 export default function Member() {
-  const { page: p, param, go } = useDemo(),
+  const { page: p, param, go, d } = useDemo(),
     view: Record<string, () => React.ReactNode> = {
       "": Home,
       entrenar: Training,
@@ -799,7 +807,7 @@ export default function Member() {
       beneficios: Benefits,
       catalogo: Rewards,
       canjes: Rewards,
-      coach: () => <Coach />,
+      coach: () => null,
       lab: Lab,
       wrapped: Wrapped,
     };
@@ -827,65 +835,70 @@ export default function Member() {
       </div>
       <div className="phone">
         <main className={"mobile " + (p || "home")}>
-          <div className="scroll" key={p + param}>
-            {p && !["ingreso", "biblioteca", "sesion"].includes(p) && (
-              <div className="row between mhead">
-                {p === "beneficios" ? (
-                  <Avatar />
-                ) : (
-                  <Round label="Volver" icon={ChevronLeft} onClick={back} />
-                )}
-                <h3>{titles[p] || "GYM"}</h3>
-                {p === "beneficios" ? (
-                  <Alerts />
-                ) : (
-                  <Round
-                    label="Perfil y opciones"
-                    icon={Ellipsis}
-                    onClick={() => go(member("perfil"))}
-                  />
-                )}
-              </div>
-            )}
-            <Screen />
-            <button className="demoLink" onClick={() => go("/")}>
-              GYM &nbsp; / &nbsp; Demo · Cambiar experiencia
-            </button>
-          </div>
-          {p !== "sesion" && (
-            <nav className="dock">
-              {[House, Dumbbell, ScanQrCode, ChartNoAxesColumn, Gift].map(
-                (I, i) => (
-                  <button
-                    className={active === i ? "lime" : ""}
-                    aria-current={active === i ? "page" : undefined}
-                    key={i}
-                    title={
-                      [
-                        "Inicio",
-                        "Entrenar",
-                        "Ingreso",
-                        "Progreso",
-                        "Beneficios",
-                      ][i]
-                    }
-                    aria-label={
-                      [
-                        "Inicio",
-                        "Entrenar",
-                        "Ingreso",
-                        "Progreso",
-                        "Beneficios",
-                      ][i]
-                    }
-                    onClick={() => go(member(paths[i]))}
-                  >
-                    <I />
-                  </button>
-                ),
+          <VoiceHost
+            key={JSON.stringify([d.gym, d.members[0].id, d.members[0].name])}
+          >
+            <div className="scroll" key={p + param}>
+              {p && !["ingreso", "biblioteca", "sesion"].includes(p) && (
+                <div className="row between mhead">
+                  {p === "beneficios" ? (
+                    <Avatar />
+                  ) : (
+                    <Round label="Volver" icon={ChevronLeft} onClick={back} />
+                  )}
+                  <h3 className="grow">{titles[p] || "GYM"}</h3>
+                  <VoiceButton />
+                  {p === "beneficios" ? (
+                    <Alerts />
+                  ) : (
+                    <Round
+                      label="Perfil y opciones"
+                      icon={Ellipsis}
+                      onClick={() => go(member("perfil"))}
+                    />
+                  )}
+                </div>
               )}
-            </nav>
-          )}
+              <Screen />
+              <button className="demoLink" onClick={() => go("/")}>
+                GYM &nbsp; / &nbsp; Demo · Cambiar experiencia
+              </button>
+            </div>
+            {p !== "sesion" && (
+              <nav className="dock">
+                {[House, Dumbbell, ScanQrCode, ChartNoAxesColumn, Gift].map(
+                  (I, i) => (
+                    <button
+                      className={active === i ? "lime" : ""}
+                      aria-current={active === i ? "page" : undefined}
+                      key={i}
+                      title={
+                        [
+                          "Inicio",
+                          "Entrenar",
+                          "Ingreso",
+                          "Progreso",
+                          "Beneficios",
+                        ][i]
+                      }
+                      aria-label={
+                        [
+                          "Inicio",
+                          "Entrenar",
+                          "Ingreso",
+                          "Progreso",
+                          "Beneficios",
+                        ][i]
+                      }
+                      onClick={() => go(member(paths[i]))}
+                    >
+                      <I />
+                    </button>
+                  ),
+                )}
+              </nav>
+            )}
+          </VoiceHost>
         </main>
       </div>
     </div>

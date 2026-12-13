@@ -23,7 +23,6 @@ import {
   SkipForward,
   Timer,
   Repeat2,
-  Mic,
   Pencil,
   BookOpen,
   Camera,
@@ -41,39 +40,17 @@ import {
   Empty,
   Track,
 } from "./ui";
-import {
-  cats,
-  groups,
-  library,
-  quick,
-  coaches,
-  type Data,
-  type Routine,
-  type Session,
-} from "./data";
+import { cats, groups, library, quick, coaches, type Session } from "./data";
 import { member, Avatar } from "./Member";
-export function start(d: Data, r: Routine, day: number) {
-  if (d.work) return;
-  const steps = structuredClone(r.days[day]);
-  d.work = {
-    name: r.name,
-    steps,
-    original: r.days[day],
-    entries: [],
-    i: 0,
-    started: Date.now(),
-    until: 0,
-    left: 0,
-    paused: 0,
-    kg: library[steps[0].id].kg,
-    reps: steps[0].reps,
-  };
-}
-function changeStep(w: Session, i: number) {
-  w.i = i;
-  w.kg = library[w.steps[i].id].kg;
-  w.reps = w.steps[i].reps;
-}
+import {
+  start,
+  changeStep,
+  advance,
+  rest,
+  registerSet,
+  finishWorkout,
+} from "./workout";
+import { VoiceButton, HandsStart, useAutoRest } from "./Voice";
 function Anatomy({ group, set }: { group: number; set: (i: number) => void }) {
   const [back, flip] = useState(group === 1);
   const zones = [
@@ -227,12 +204,13 @@ export function Training() {
     isQuick = !!param && page === "entrenar",
     r = isQuick ? quick[+param] || me.training : me.training,
     day = isQuick ? 0 : d.day;
+  const initialSearch = page === "biblioteca" ? param : "";
   const [tab, setTab] = useState(0),
-    [group, groupBy] = useState(0),
-    [q, query] = useState(""),
+    [group, groupBy] = useState(initialSearch ? -1 : 0),
+    [q, query] = useState(initialSearch),
     [cat, category] = useState(-1),
     [equip, equipment] = useState(-1),
-    [search, open] = useState(false),
+    [search, open] = useState(!!initialSearch),
     [touched, touch] = useState(false);
   const gear = [...new Set(library.map((e) => e.equip))],
     list = library.filter(
@@ -243,7 +221,14 @@ export function Training() {
         [e.name, e.equip, groups[e.group]]
           .join(" ")
           .toLowerCase()
-          .includes(q.toLowerCase()),
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .includes(
+            q
+              .toLowerCase()
+              .normalize("NFD")
+              .replace(/[\u0300-\u036f]/g, ""),
+          ),
     );
   const detail = (id: number) => go(member("ejercicio/" + id));
   const results = (
@@ -269,6 +254,7 @@ export function Training() {
             <h2>Biblioteca</h2>
             <small>Ejercicios, músculos y rutinas</small>
           </div>
+          <VoiceButton />
           <Round
             icon={Search}
             label="Buscar ejercicios"
@@ -439,6 +425,7 @@ export function Training() {
           <Play />
           {d.work ? "Continuar · " + d.work.name : "Empezar entrenamiento"}
         </button>
+        <HandsStart routine={r} day={day} />
       </div>
       <div className="card">
         {r.days[day].map((s, i) => (
@@ -570,8 +557,7 @@ function Rest({ w }: { w: Session }) {
         label={w.until ? "Pausar descanso" : "Reanudar descanso"}
         onClick={() =>
           save((x) => {
-            x.work!.left = time;
-            x.work!.until = w.until ? 0 : Date.now() + time * 1000;
+            rest(x.work!, time, !w.until);
           })
         }
       />
@@ -589,9 +575,10 @@ function Rest({ w }: { w: Session }) {
   );
 }
 export function Workout() {
+  const autoRest = useAutoRest();
   const { d, save, go, ask, toast } = useDemo(),
     w = d.work,
-    [edit, setEdit] = useState(-1),
+    edit = w?.edit ?? -1,
     [options, show] = useState(false),
     [tip, hide] = useState(true),
     [swap, replace] = useState(false);
@@ -608,27 +595,11 @@ export function Workout() {
     total = steps.reduce((a, b) => a + b.sets, 0),
     last = d.sessions.flatMap((t) => t.entries).find((a) => a.id === e.id);
   const patch = (fn: (u: Session) => void) => save((x) => fn(x.work!));
-  const advance = (u: Session) => {
-    const j = u.steps.findIndex(
-      (v, k) => k > u.i && entries.filter((r) => r.i === k).length < v.sets,
-    );
-    if (j >= 0) changeStep(u, j);
-  };
   function register() {
-    if (!w || w.paused) return;
     patch((u) => {
-      if (edit >= 0) {
-        Object.assign(u.entries[edit], { kg: w.kg, reps: w.reps });
-        setEdit(-1);
-        return;
-      }
-      if (u.entries.filter((r) => r.i === i).length >= s.sets) return;
-      u.entries.push({ id: s.id, i, kg: u.kg, reps: u.reps });
-      u.until = Date.now() + s.rest * 1000;
-      u.left = 0;
-      if (done + 1 === s.sets) advance(u);
+      if (registerSet(u, autoRest))
+        toast(edit >= 0 ? "Serie corregida" : "Serie registrada");
     });
-    toast(edit >= 0 ? "Serie corregida" : "Serie registrada");
   }
   const finish = () =>
     ask(
@@ -641,19 +612,7 @@ export function Workout() {
           ? "Las restantes quedarán omitidas."
           : "Completaste todo el plan."),
       () => {
-        save((x) => {
-          x.sessions.unshift({
-            name: w.name,
-            day: 0,
-            minutes: Math.max(
-              1,
-              Math.round(((w.paused || Date.now()) - w.started) / 60000),
-            ),
-            entries: w.entries,
-            omitted: total - entries.length,
-          });
-          x.work = null;
-        });
+        save(finishWorkout);
         go(member("resumen"));
       },
       "Finalizar",
@@ -670,6 +629,7 @@ export function Workout() {
           <h3>Entrenamiento</h3>
           <small>{w.name}</small>
         </div>
+        <VoiceButton />
         <Round
           label="Opciones de sesión"
           icon={Ellipsis}
@@ -688,22 +648,7 @@ export function Workout() {
             title="Analizar técnica"
             onClick={() => go(member("lab/1"))}
           />
-          <Line
-            icon={Mic}
-            title="Simular registro por voz"
-            onClick={() =>
-              ask(
-                "Voz simulada",
-                "Interpreté " +
-                  w.kg +
-                  " kg × " +
-                  w.reps +
-                  " repeticiones. ¿Confirmás estos valores?",
-                register,
-                "Registrar serie",
-              )
-            }
-          />
+          <VoiceButton menu />
           <Line
             title="Descartar sesión"
             onClick={() =>
@@ -771,7 +716,6 @@ export function Workout() {
             }
             onClick={() => {
               patch((u) => changeStep(u, k));
-              setEdit(-1);
             }}
           />
         ))}
@@ -870,7 +814,6 @@ export function Workout() {
                     changeStep(u, i);
                   });
                   replace(false);
-                  setEdit(-1);
                 }}
               />
             ))}
@@ -885,7 +828,6 @@ export function Workout() {
                 className="card row"
                 onClick={() => {
                   patch((u) => changeStep(u, k));
-                  setEdit(-1);
                   replace(false);
                 }}
               >
@@ -909,7 +851,6 @@ export function Workout() {
           disabled={i === steps.length - 1}
           onClick={() => {
             patch(advance);
-            setEdit(-1);
           }}
         >
           Siguiente
@@ -935,11 +876,12 @@ export function Workout() {
               action={<Pencil />}
               onClick={() => {
                 patch((u) => {
+                  u.edit = k;
                   u.i = a.i;
                   u.kg = a.kg;
                   u.reps = a.reps;
                 });
-                setEdit(k);
+
                 document.querySelector(".current")?.scrollIntoView();
               }}
             />

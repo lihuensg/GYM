@@ -29,7 +29,7 @@ import {
   Curve,
   Empty,
 } from "./ui";
-import { date, library, trend, status, money } from "./data";
+import { date, library, trend, money } from "./data";
 import { member } from "./Member";
 export function Progress() {
   const { d, save, go, param } = useDemo(),
@@ -344,85 +344,42 @@ export function Progress() {
     </>
   );
 }
-export function Coach({ admin = false }: { admin?: boolean }) {
-  const { d, go } = useDemo(),
+export function Coach() {
+  const { d } = useDemo(),
     [chat, push] = useState<string[]>([]),
-    [q, type] = useState(""),
-    me = d.members[0],
-    e = library[d.work?.steps[d.work.i].id ?? me.training.days[d.day][0].id];
-  const prompts = admin
-    ? [
-        "Próximos vencimientos",
-        "Hora pico",
-        "Evolución de cobros",
-        "Riesgo de abandono",
-        "Uso de FitCoins",
-        "Acciones comerciales",
-      ]
-    : [
-        "Mi rutina",
-        "Explicá el ejercicio",
-        "Mi progreso",
-        "Mi abono",
-        "Necesito motivación",
-        "Alternativa de ejercicio",
-      ];
+    [q, type] = useState("");
+  const prompts = [
+    "Próximos vencimientos",
+    "Hora pico",
+    "Evolución de cobros",
+    "Riesgo de abandono",
+    "Uso de FitCoins",
+    "Acciones comerciales",
+  ];
   function send(text: string) {
     if (!text.trim()) return;
     const q = text.toLowerCase(),
       t = trend(d);
-    const answer = admin
-      ? /venc/.test(q)
-        ? t.due.length +
-          " abonos vencen en 7 días. Revisá la lista de Operación y confirmá las renovaciones antes de contactar."
-        : /hora|pico/.test(q)
-          ? "El pico histórico es a las 18 h. Revisá la distribución de profesores antes de abrir otro turno."
-          : /cob|ingreso/.test(q)
-            ? money(t.revenue) +
-              " en cobros confirmados en " +
-              d.period +
-              " días. Revisá devoluciones en Caja para entender el neto."
-            : /riesgo|aband/.test(q)
-              ? t.risk.length +
-                " socios registraron hasta dos visitas en 14 días. Es una señal de seguimiento, no una predicción."
-              : /coin/.test(q)
-                ? "Hay " +
-                  d.rewards.length +
-                  " recompensas. Se registraron " +
-                  d.moves.filter((m) => m.code).length +
-                  " canjes en el libro de la demo. Revisá el stock antes de emitir más puntos."
-                : "Podés evaluar un desafío de cuatro semanas y comparar participación y renovaciones. Prepará un comunicado para revisión."
-      : /abono|cuota/.test(q)
-        ? me.plan.name +
-          " · " +
-          status(me) +
-          ". Te quedan " +
-          Math.max(0, me.days) +
-          " días. En Mi abono podés revisar la cobertura y simular el pago."
-        : /altern|sustit/.test(q)
-          ? "Para " +
-            e.name +
-            " tenés la variante " +
-            library.find((a) => a.group === e.group && a.id !== e.id)?.name +
-            ". Elegila en Sustituir durante la sesión. La indicación original se conserva."
-          : /ejerc|explic/.test(q)
-            ? e.name +
-              " · " +
-              e.note +
-              " Equipo: " +
-              e.equip +
-              ". Consultá la ficha y las indicaciones de tu profe."
-            : /progreso|avance/.test(q)
-              ? "Registraste " +
-                d.sessions.length +
-                " sesiones en ocho semanas. Podés comparar cargas y repeticiones por ejercicio en Progreso."
-              : /motiva/.test(q)
-                ? "Llevás 12 días de constancia. El descanso también forma parte del plan. Cuando quieras, podés retomar desde Inicio."
-                : "Tu rutina es " +
-                  (d.work?.name || me.training.name) +
-                  ". El ejercicio actual es " +
-                  e.name +
-                  ". Revisá la meta de cada serie y ajustá los valores antes de registrarla.";
+    const answer = /venc/.test(q)
+      ? t.due.length +
+        " abonos vencen en 7 días. Revisá la lista de Operación y confirmá las renovaciones antes de contactar."
+      : /hora|pico/.test(q)
+        ? "El pico histórico es a las 18 h. Revisá la distribución de profesores antes de abrir otro turno."
+        : /cob|ingreso/.test(q)
+          ? money(t.revenue) +
+            " en cobros confirmados en " +
+            d.period +
+            " días. Revisá devoluciones en Caja para entender el neto."
+          : /riesgo|aband/.test(q)
+            ? t.risk.length +
+              " socios registraron hasta dos visitas en 14 días. Es una señal de seguimiento, no una predicción."
+            : /coin/.test(q)
+              ? "Hay " +
+                d.rewards.length +
+                " recompensas. Se registraron " +
+                d.moves.filter((m) => m.code).length +
+                " canjes en el libro de la demo. Revisá el stock antes de emitir más puntos."
+              : "Podés evaluar un desafío de cuatro semanas y comparar participación y renovaciones. Prepará un comunicado para revisión.";
     push([...chat, text, answer]);
     type("");
   }
@@ -430,7 +387,7 @@ export function Coach({ admin = false }: { admin?: boolean }) {
     <div className="stack">
       <div className="card">
         <Line
-          title={admin ? "Asistente del gimnasio" : "Tu coach IA"}
+          title="Asistente del gimnasio"
           img="robot"
           sub="Simulación guiada · Sin acciones automáticas"
         />
@@ -465,14 +422,6 @@ export function Coach({ admin = false }: { admin?: boolean }) {
           <Send />
         </button>
       </form>
-      {!admin && (
-        <button
-          className="btn"
-          onClick={() => go(member(d.work ? "sesion" : "entrenar"))}
-        >
-          Volver al plan
-        </button>
-      )}
     </div>
   );
 }
@@ -533,6 +482,7 @@ export function Lab() {
               title={options[i]}
               icon={I}
               onClick={() => {
+                if (i === 5) return go(member("coach"));
                 if (i === 2 || i === 3)
                   go(member(i === 2 ? "actividad" : "wrapped"));
                 set(i);
@@ -643,7 +593,7 @@ export function Lab() {
             <>
               <p>
                 {at === 5
-                  ? "Durante la sesión, abrí las opciones y elegí Simular registro por voz. Revisá los valores antes de confirmar."
+                  ? "Abrí el asistente en la sesión. Revisá los valores antes de confirmar."
                   : "Elegí el botón de flechas junto a Registrar serie para ver alternativas aprobadas por tu profe."}
               </p>
               <button

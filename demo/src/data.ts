@@ -222,6 +222,7 @@ export const quick: Routine[] = [
 ];
 export type Entry = { kg: number; reps: number; id: number; i: number };
 export type Session = {
+  edit?: number;
   name: string;
   steps: Step[];
   original: Step[];
